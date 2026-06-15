@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoVision 智慧地图平台</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.0/dist/maplibre-gl.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+    
+    /* 主容器 */
+    .app-container { width: 100%; height: 100%; display: flex; flex-direction: column; background: #f8f9fa; }
+    
+    /* 头部 */
+    .app-header {
+      background: linear-gradient(135deg, #e0f7fa 0%, #e8f5e9 100%);
+      color: #2c5282;
+      padding: 1rem 2rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    
+    .app-header h1 { font-size: 1.5rem; color: #2d5a87; }
+    
+    .nav-tabs { display: flex; gap: 0.5rem; }
+    
+    .tab-btn {
+      background: rgba(255,255,255,0.8);
+      border: 1px solid #e2e8f0;
+      color: #4a5568;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-size: 0.9rem;
+    }
+    
+    .tab-btn:hover { background: #e0f2f1; color: #2d5a87; }
+    .tab-btn.active { background: #81c784; color: white; border-color: #81c784; }
+    
+    /* 主内容区 */
+    .main-content { flex: 1; position: relative; background: #fafafa; }
+    
+    /* 控制面板 */
+    .control-panel {
+      position: absolute;
+      top: 80px;
+      left: 15px;
+      background: rgba(255,255,255,0.95);
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 240px;
+      z-index: 1000;
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+    }
+    
+    .panel-header {
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #e0f7fa;
+      color: #2d5a87;
+    }
+    
+    .panel-section { margin-bottom: 18px; }
+    .panel-section h4 { font-size: 0.85rem; margin-bottom: 8px; color: #4a5568; font-weight: 500; }
+    
+    /* 地图容器 */
+    .map-container { width: 100%; height: 100%; }
+    
+    /* 书签样式 */
+    .bookmark-list { display: flex; flex-direction: column; gap: 5px; }
+    .bookmark-btn {
+      background: #f0f4f8;
+      border: 1px solid #e2e8f0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+      font-size: 0.85rem;
+      color: #4a5568;
+    }
+    .bookmark-btn:hover { background: #e0f7fa; color: #2d5a87; border-color: #81c784; }
+    
+    .bookmark-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      background: #f8f9fa;
+      transition: all 0.2s;
+    }
+    .bookmark-input:focus {
+      outline: none;
+      border-color: #81c784;
+      background: white;
+    }
+    
+    .add-bookmark-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #81c784 0%, #66bb6a 100%);
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .add-bookmark-btn:hover { background: linear-gradient(135deg, #66bb6a 0%, #4caf50 100%); }
+    
+    .poi-select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      background: #f8f9fa;
+      color: #4a5568;
+    }
+    
+    .poi-desc {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      resize: vertical;
+      min-height: 60px;
+      background: #f8f9fa;
+      font-family: inherit;
+    }
+    .poi-desc:focus {
+      outline: none;
+      border-color: #81c784;
+      background: white;
+    }
+    
+    .bookmark-delete {
+      background: #ffab91;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      margin-left: 5px;
+      transition: all 0.2s;
+    }
+    .bookmark-delete:hover { background: #ff8a65; }
+    
+    /* 图例 */
+    .legend {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(255,255,255,0.95);
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      z-index: 1000;
+      border: 1px solid #e2e8f0;
+    }
+    
+    .legend-header { font-weight: 600; margin-bottom: 12px; color: #2d5a87; font-size: 0.9rem; }
+    .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.85rem; color: #4a5568; }
+    .legend-icon { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    
+    /* 页面切换 */
+    .page { display: none; width: 100%; height: 100%; }
+    .page.active { display: block; }
+    
+    /* 测量结果 */
+    .measure-result {
+      margin-top: 8px;
+      padding: 8px;
+      background: #fff3f3;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      color: #c0392b;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1>GeoVision 智慧地图平台</h1>
+      <nav class="nav-tabs">
+        <button class="tab-btn active" onclick="showPage('leaflet')">Leaflet地图</button>
+        <button class="tab-btn" onclick="showPage('maplibre')">MapLibre 3D</button>
+        <button class="tab-btn" onclick="showPage('geojson')">专题地图</button>
+      </nav>
+    </header>
+    
+    <main class="main-content">
+      <!-- Leaflet页面 -->
+      <div id="leaflet" class="page active">
+        <div id="leaflet-map" class="map-container"></div>
+        <div class="control-panel">
+          <div class="panel-header">地图控制</div>
+          
+          <div class="panel-section">
+            <h4>地图书签</h4>
+            <div id="bookmark-list" class="bookmark-list"></div>
+          </div>
+          
+          <div class="panel-section">
+            <h4>添加书签</h4>
+            <input id="bookmark-input" class="bookmark-input" placeholder="书签名" />
+            <button class="add-bookmark-btn" onclick="addBookmark()">添加</button>
+          </div>
+          
+          <div class="panel-section">
+            <h4>添加自定义POI</h4>
+            <input id="poi-name" class="bookmark-input" placeholder="POI名称" />
+            <select id="poi-type" class="poi-select">
+              <option value="景点">景点</option>
+              <option value="餐厅">餐厅</option>
+              <option value="酒店">酒店</option>
+              <option value="交通">交通</option>
+            </select>
+            <textarea id="poi-desc" class="poi-desc" placeholder="备注描述"></textarea>
+            <button class="add-bookmark-btn" onclick="addCustomPOI()">添加POI</button>
+          </div>
+          
+          <div class="panel-section">
+            <h4>测量工具</h4>
+            <button id="measure-btn" class="bookmark-btn" onclick="toggleMeasure()">距离测量</button>
+            <div id="measure-result" style="display:none;" class="measure-result">
+              距离: <span id="distance">0</span> km
+            </div>
+          </div>
+          
+          <div class="panel-section">
+            <h4>当前坐标</h4>
+            <div style="background:#f8f9fa; padding:10px; border-radius:4px; font-size:0.8rem;">
+              <div>经度: <span id="lng">121.4737</span></div>
+              <div>纬度: <span id="lat">31.2304</span></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="legend">
+          <div class="legend-header">POI类型</div>
+          <div class="legend-item"><span class="legend-icon" style="background:#FF6B6B;"></span><span>景点</span></div>
+          <div class="legend-item"><span class="legend-icon" style="background:#4ECDC4;"></span><span>餐厅</span></div>
+          <div class="legend-item"><span class="legend-icon" style="background:#45B7D1;"></span><span>酒店</span></div>
+          <div class="legend-item"><span class="legend-icon" style="background:#96CEB4;"></span><span>交通</span></div>
+        </div>
+      </div>
+      
+      <!-- MapLibre页面 -->
+      <div id="maplibre" class="page">
+        <div id="maplibre-map" class="map-container"></div>
+        <div class="control-panel">
+          <div class="panel-header">3D地图控制</div>
+          
+          <div class="panel-section">
+            <h4>底图样式</h4>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              <button class="bookmark-btn" onclick="changeMapStyle('light')">浅色模式</button>
+              <button class="bookmark-btn" onclick="changeMapStyle('dark')">深色模式</button>
+              <button class="bookmark-btn" onclick="changeMapStyle('satellite')">卫星模式</button>
+            </div>
+          </div>
+          
+          <div class="panel-section">
+            <h4>视角控制</h4>
+            <button class="bookmark-btn" onclick="setView('top')">俯视图</button>
+            <button class="bookmark-btn" onclick="setView('3d')">3D视角</button>
+          </div>
+          
+          <div class="panel-section">
+            <h4>3D建筑</h4>
+            <button class="bookmark-btn" onclick="toggle3DBuildings()">显示/隐藏</button>
+          </div>
+          
+          <div class="panel-section">
+            <h4>当前位置</h4>
+            <div style="background:#f8f9fa; padding:10px; border-radius:4px; font-size:0.8rem;">
+              <div>经度: <span id="ml-lng">121.4737</span></div>
+              <div>纬度: <span id="ml-lat">31.2304</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- GeoJSON页面 -->
+      <div id="geojson" class="page">
+        <div id="geojson-map" class="map-container"></div>
+        <div class="control-panel">
+          <div class="panel-header">专题地图</div>
+          
+          <div class="panel-section">
+            <h4>专题类型</h4>
+            <select id="map-type" onchange="updateGeoJSONMap()" style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
+              <option value="choropleth">分级设色图</option>
+              <option value="proportional">比例符号图</option>
+            </select>
+          </div>
+          
+          <div class="panel-section">
+            <h4>配色方案</h4>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <button onclick="selectScheme(0)" style="width:40px; height:25px; border:1px solid #ddd; border-radius:4px; background:linear-gradient(90deg, #E8F4FD, #74B9FF, #0984E3, #0652DD, #023E8A);"></button>
+              <button onclick="selectScheme(1)" style="width:40px; height:25px; border:1px solid #ddd; border-radius:4px; background:linear-gradient(90deg, #D5F3E9, #81ECEC, #00CEC9, #00B894, #006D5B);"></button>
+              <button onclick="selectScheme(2)" style="width:40px; height:25px; border:1px solid #ddd; border-radius:4px; background:linear-gradient(90deg, #FFF3E0, #FFCC80, #FFA726, #FF7043, #E64A19);"></button>
+              <button onclick="selectScheme(3)" style="width:40px; height:25px; border:1px solid #ddd; border-radius:4px; background:linear-gradient(90deg, #F5E6FF, #DDA0DD, #BA55D3, #9932CC, #6B21A8);"></button>
+            </div>
+          </div>
+          
+          <div class="panel-section">
+            <h4>数据统计</h4>
+            <div style="background:#f8f9fa; padding:10px; border-radius:4px; font-size:0.8rem;">
+              <div>最大值: <span id="stat-max">-</span></div>
+              <div>最小值: <span id="stat-min">-</span></div>
+              <div>平均值: <span id="stat-avg">-</span></div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="legend" id="geojson-legend">
+          <div class="legend-header">人口分级</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.0/dist/maplibre-gl.js"></script>
+  <script>
+    // 天地图API Key
+    const TIANDITU_KEY = '40fe2564385bf898aca3bb5cc63a9554';
+    
+    // 页面切换
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      event.target.classList.add('active');
+      
+      // 初始化地图
+      if (pageId === 'leaflet' && !window.leafletMap) initLeafletMap();
+      if (pageId === 'maplibre' && !window.maplibreMap) initMapLibreMap();
+      if (pageId === 'geojson' && !window.geoJsonMap) initGeoJSONMap();
+    }
+    
+    // ==================== Leaflet地图 ====================
+    let leafletMap, measureLayer, measurePoints = [];
+    let bookmarks = [
+      { name: '上海市中心', lng: 121.4737, lat: 31.2304, zoom: 12 },
+      { name: '北京天安门', lng: 116.4074, lat: 39.9042, zoom: 14 },
+      { name: '杭州西湖', lng: 120.1552, lat: 30.2741, zoom: 13 },
+      { name: '广州天河', lng: 113.3239, lat: 23.1291, zoom: 13 }
+    ];
+    
+    const poiData = [
+      { name: '外滩', type: '景点', lng: 121.4998, lat: 31.2397, desc: '上海著名观光景点' },
+      { name: '东方明珠', type: '景点', lng: 121.5158, lat: 31.2397, desc: '上海地标性建筑' },
+      { name: '和平饭店', type: '酒店', lng: 121.4957, lat: 31.2392, desc: '历史悠久的豪华酒店' },
+      { name: '上海站', type: '交通', lng: 121.4749, lat: 31.2534, desc: '主要火车站' },
+      { name: '米其林餐厅', type: '餐厅', lng: 121.5068, lat: 31.2382, desc: '高端餐饮' }
+    ];
+    
+    const poiColors = { '景点': '#FF6B6B', '餐厅': '#4ECDC4', '酒店': '#45B7D1', '交通': '#96CEB4' };
+    const poiIcons = { '景点': '🏛️', '餐厅': '🍽️', '酒店': '🏨', '交通': '🚇' };
+    
+    function initLeafletMap() {
+      leafletMap = L.map('leaflet-map', { center: [31.2304, 121.4737], zoom: 12 });
+      
+      // 高德地图底图（国内可用）
+      const gaodeNormal = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+        subdomains: ['1', '2', '3', '4'],
+        attribution: '高德地图'
+      });
+      
+      // 高德卫星底图
+      const gaodeSat = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+        subdomains: ['1', '2', '3', '4'],
+        attribution: '高德卫星'
+      });
+      
+      // 图层切换控件（放在右上角）
+      L.control.layers({
+        '高德地图': gaodeNormal,
+        '高德卫星': gaodeSat
+      }, null, { position: 'topright' }).addTo(leafletMap);
+      
+      // 默认加载高德地图
+      gaodeNormal.addTo(leafletMap);
+      
+      // 比例尺
+      L.control.scale({ position: 'bottomleft', metric: true }).addTo(leafletMap);
+      
+      // 测量图层
+      measureLayer = L.layerGroup().addTo(leafletMap);
+      
+      // 添加POI标记
+      poiData.forEach(poi => {
+        const icon = L.divIcon({
+          className: 'custom-marker',
+          html: `<div style="background:${poiColors[poi.type]}; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.3);">${poiIcons[poi.type]}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        L.marker([poi.lat, poi.lng], { icon }).addTo(leafletMap)
+          .bindTooltip(poi.name, { direction: 'top', offset: [0, -10] })
+          .bindPopup(`<div style="padding:10px;"><h4>${poi.name}</h4><p><strong>类型:</strong> ${poi.type}</p><p>${poi.desc}</p></div>`);
+      });
+      
+      // 渲染书签
+      renderBookmarks();
+      
+      // 鼠标移动显示坐标
+      leafletMap.on('mousemove', e => {
+        document.getElementById('lng').textContent = e.latlng.lng.toFixed(6);
+        document.getElementById('lat').textContent = e.latlng.lat.toFixed(6);
+      });
+      
+      // 加载保存的书签
+      loadBookmarks();
+      
+      // 加载自定义POI
+      loadCustomPOIs();
+      
+      // 点击测量
+      leafletMap.on('click', e => {
+        if (!window.isMeasuring) return;
+        measurePoints.push(e.latlng);
+        
+        // 添加点标记
+        L.circleMarker(e.latlng, { radius: 6, color: '#FF6B6B', fillColor: '#FF6B6B', fillOpacity: 1 }).addTo(measureLayer);
+        
+        // 绘制连线
+        if (measurePoints.length >= 2) {
+          const last = measurePoints[measurePoints.length - 2];
+          L.polyline([last, e.latlng], { color: '#FF6B6B', weight: 2, dashArray: '5,5' }).addTo(measureLayer);
+          
+          // 计算距离
+          const R = 6371;
+          const dLat = (e.latlng.lat - last.lat) * Math.PI / 180;
+          const dLon = (e.latlng.lng - last.lng) * Math.PI / 180;
+          const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(last.lat*Math.PI/180)*Math.cos(e.latlng.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+          const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+          
+          const totalDist = measurePoints.slice(0, -1).reduce((sum, p, i) => {
+            const next = measurePoints[i + 1];
+            const dLat2 = (next.lat - p.lat) * Math.PI / 180;
+            const dLon2 = (next.lng - p.lng) * Math.PI / 180;
+            const a2 = Math.sin(dLat2/2)*Math.sin(dLat2/2) + Math.cos(p.lat*Math.PI/180)*Math.cos(next.lat*Math.PI/180)*Math.sin(dLon2/2)*Math.sin(dLon2/2);
+            return sum + R * 2 * Math.atan2(Math.sqrt(a2), Math.sqrt(1-a2));
+          }, 0);
+          
+          document.getElementById('distance').textContent = totalDist.toFixed(2);
+          document.getElementById('measure-result').style.display = 'block';
+        }
+      });
+      
+      window.leafletMap = leafletMap;
+    }
+    
+    function saveBookmarks() {
+      localStorage.setItem('mapBookmarks', JSON.stringify(bookmarks));
+    }
+    
+    function loadBookmarks() {
+      const saved = localStorage.getItem('mapBookmarks');
+      if (saved) {
+        bookmarks = JSON.parse(saved);
+      }
+    }
+    
+    function renderBookmarks() {
+      const list = document.getElementById('bookmark-list');
+      list.innerHTML = bookmarks.map((b, index) => 
+        `<button class="bookmark-btn" onclick="goToBookmark(${b.lng}, ${b.lat}, ${b.zoom})">${b.name}</button>
+         <button class="bookmark-delete" onclick="deleteBookmark(${index})">×</button>`
+      ).join('');
+    }
+    
+    function goToBookmark(lng, lat, zoom) {
+      leafletMap.setView([lat, lng], zoom);
+    }
+    
+    function addBookmark() {
+      const name = document.getElementById('bookmark-input').value.trim();
+      if (!name) return;
+      const center = leafletMap.getCenter();
+      bookmarks.push({ name, lng: center.lng, lat: center.lat, zoom: leafletMap.getZoom() });
+      saveBookmarks();
+      renderBookmarks();
+      document.getElementById('bookmark-input').value = '';
+    }
+    
+    function deleteBookmark(index) {
+      bookmarks.splice(index, 1);
+      saveBookmarks();
+      renderBookmarks();
+    }
+    
+    // 自定义POI功能
+    let customPOIs = [];
+    
+    function saveCustomPOIs() {
+      localStorage.setItem('customPOIs', JSON.stringify(customPOIs));
+    }
+    
+    function loadCustomPOIs() {
+      const saved = localStorage.getItem('customPOIs');
+      if (saved) {
+        customPOIs = JSON.parse(saved);
+        // 渲染自定义POI
+        customPOIs.forEach(poi => {
+          addPOIMarker(poi);
+        });
+      }
+    }
+    
+    function addCustomPOI() {
+      const name = document.getElementById('poi-name').value.trim();
+      const type = document.getElementById('poi-type').value;
+      const desc = document.getElementById('poi-desc').value.trim();
+      if (!name) return;
+      
+      const center = leafletMap.getCenter();
+      const newPOI = {
+        name,
+        type,
+        desc,
+        lat: center.lat,
+        lng: center.lng
+      };
+      
+      customPOIs.push(newPOI);
+      saveCustomPOIs();
+      addPOIMarker(newPOI);
+      
+      // 清空表单
+      document.getElementById('poi-name').value = '';
+      document.getElementById('poi-type').value = '景点';
+      document.getElementById('poi-desc').value = '';
+    }
+    
+    function addPOIMarker(poi) {
+      const color = poiColors[poi.type] || '#FF6B6B';
+      const icon = poiIcons[poi.type] || '📍';
+      
+      const markerIcon = L.divIcon({
+        className: 'custom-marker',
+        html: `<div style="background:${color}; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.3);">${icon}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+      
+      L.marker([poi.lat, poi.lng], { icon }).addTo(leafletMap)
+        .bindTooltip(poi.name, { direction: 'top', offset: [0, -10] })
+        .bindPopup(`<div style="padding:10px;"><h4>${poi.name}</h4><p><strong>类型:</strong> ${poi.type}</p><p>${poi.desc || '暂无描述'}</p></div>`);
+    }
+    
+    function toggleMeasure() {
+      window.isMeasuring = !window.isMeasuring;
+      const btn = document.getElementById('measure-btn');
+      btn.textContent = window.isMeasuring ? '结束测量' : '距离测量';
+      btn.style.background = window.isMeasuring ? '#FF6B6B' : '#f5f5f5';
+      btn.style.color = window.isMeasuring ? 'white' : '';
+      
+      if (!window.isMeasuring) {
+        measureLayer.clearLayers();
+        measurePoints = [];
+        document.getElementById('measure-result').style.display = 'none';
+      }
+    }
+    
+    // ==================== MapLibre地图 ====================
+    let maplibreMap;
+    let currentMapStyle = 'light';
+    
+    // 样式配置
+    const mapStyles = {
+      light: {
+        background: '#f8f9fa',
+        tiles: [
+          'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+          'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+          'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+          'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
+        ],
+        color: '#2d5a87'
+      },
+      dark: {
+        background: '#1a202c',
+        tiles: [
+          'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+          'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+          'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+          'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}'
+        ],
+        color: '#81c784'
+      },
+      satellite: {
+        background: '#2d3748',
+        tiles: [
+          'https://webst01.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+          'https://webst02.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+          'https://webst03.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+          'https://webst04.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}'
+        ],
+        color: '#ffab91'
+      }
+    };
+    
+    function initMapLibreMap() {
+      // 使用高德地图底图（国内访问稳定）
+      maplibreMap = new maplibregl.Map({
+        container: 'maplibre-map',
+        style: {
+          version: 8,
+          glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
+          sources: {
+            'gaode-tiles': {
+              type: 'raster',
+              tiles: [
+                'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
+              ],
+              tileSize: 256,
+              attribution: '高德地图'
+            },
+            // GeoJSON数据源 - 模拟POI数据
+            'poi-source': {
+              type: 'geojson',
+              data: {
+                type: 'FeatureCollection',
+                features: [
+                  { type: 'Feature', properties: { name: '东方明珠', type: '景点', value: 95 }, geometry: { type: 'Point', coordinates: [121.4995, 31.2397] } },
+                  { type: 'Feature', properties: { name: '上海中心', type: '建筑', value: 100 }, geometry: { type: 'Point', coordinates: [121.5059, 31.2336] } },
+                  { type: 'Feature', properties: { name: '外滩', type: '景点', value: 90 }, geometry: { type: 'Point', coordinates: [121.4851, 31.2396] } },
+                  { type: 'Feature', properties: { name: '豫园', type: '景点', value: 85 }, geometry: { type: 'Point', coordinates: [121.4919, 31.2269] } },
+                  { type: 'Feature', properties: { name: '南京路', type: '商业', value: 88 }, geometry: { type: 'Point', coordinates: [121.4752, 31.2354] } },
+                  { type: 'Feature', properties: { name: '人民广场', type: '景点', value: 92 }, geometry: { type: 'Point', coordinates: [121.4753, 31.2304] } },
+                  { type: 'Feature', properties: { name: '静安寺', type: '景点', value: 87 }, geometry: { type: 'Point', coordinates: [121.4443, 31.2283] } },
+                  { type: 'Feature', properties: { name: '新天地', type: '商业', value: 86 }, geometry: { type: 'Point', coordinates: [121.4770, 31.2205] } }
+                ]
+              }
+            },
+            // 3D建筑数据源
+            'buildings-source': {
+              type: 'geojson',
+              data: {
+                type: 'FeatureCollection',
+                features: [
+                  { type: 'Feature', properties: { height: 632 }, geometry: { type: 'Polygon', coordinates: [[[121.5055, 31.2333], [121.5063, 31.2333], [121.5063, 31.2339], [121.5055, 31.2339], [121.5055, 31.2333]]] } },
+                  { type: 'Feature', properties: { height: 468 }, geometry: { type: 'Polygon', coordinates: [[[121.4990, 31.2394], [121.5000, 31.2394], [121.5000, 31.2400], [121.4990, 31.2400], [121.4990, 31.2394]]] } },
+                  { type: 'Feature', properties: { height: 420 }, geometry: { type: 'Polygon', coordinates: [[[121.5020, 31.2340], [121.5028, 31.2340], [121.5028, 31.2346], [121.5020, 31.2346], [121.5020, 31.2340]]] } },
+                  { type: 'Feature', properties: { height: 320 }, geometry: { type: 'Polygon', coordinates: [[[121.5035, 31.2320], [121.5043, 31.2320], [121.5043, 31.2326], [121.5035, 31.2326], [121.5035, 31.2320]]] } }
+                ]
+              }
+            }
+          },
+          layers: [
+            {
+              id: 'gaode-layer',
+              type: 'raster',
+              source: 'gaode-tiles'
+            },
+            // 点聚合图层
+            {
+              id: 'poi-cluster',
+              type: 'circle',
+              source: 'poi-source',
+              filter: ['has', 'point_count'],
+              paint: {
+                'circle-color': '#81c784',
+                'circle-radius': 20
+              }
+            },
+
+            // 未聚合的点
+            {
+              id: 'poi-unclustered-point',
+              type: 'circle',
+              source: 'poi-source',
+              filter: ['!', ['has', 'point_count']],
+              paint: {
+                'circle-color': ['case',
+                  ['==', ['get', 'type'], '景点'], '#81c784',
+                  ['==', ['get', 'type'], '建筑'], '#64b5f6',
+                  ['==', ['get', 'type'], '商业'], '#ffb74d',
+                  '#ba68c8'
+                ],
+                'circle-radius': 8,
+                'circle-stroke-width': 2,
+                'circle-stroke-color': '#ffffff'
+              }
+            },
+            // 3D建筑拉伸
+            {
+              id: 'building-3d',
+              type: 'fill-extrusion',
+              source: 'buildings-source',
+              paint: {
+                'fill-extrusion-color': '#81c784',
+                'fill-extrusion-height': ['get', 'height'],
+                'fill-extrusion-base': 0,
+                'fill-extrusion-opacity': 0.8
+              }
+            }
+          ]
+        },
+        center: [121.4737, 31.2304],
+        zoom: 14,
+        pitch: 45
+      });
+      
+      // 添加导航控件
+      maplibreMap.addControl(new maplibregl.NavigationControl(), 'top-right');
+      
+      // 添加比例尺
+      maplibreMap.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+      
+      // 监听地图移动
+      maplibreMap.on('move', () => {
+        const center = maplibreMap.getCenter();
+        document.getElementById('ml-lng').textContent = center.lng.toFixed(6);
+        document.getElementById('ml-lat').textContent = center.lat.toFixed(6);
+      });
+      
+      // 点击POI显示信息
+      maplibreMap.on('click', 'poi-unclustered-point', (e) => {
+        const coordinates = e.features[0].geometry.coordinates.slice();
+        const name = e.features[0].properties.name;
+        const type = e.features[0].properties.type;
+        
+        new maplibregl.Popup()
+          .setLngLat(coordinates)
+          .setHTML(`<strong>${name}</strong><br>类型: ${type}`)
+          .addTo(maplibreMap);
+      });
+      
+      // 鼠标悬停效果
+      maplibreMap.on('mouseenter', 'poi-unclustered-point', () => {
+        maplibreMap.getCanvas().style.cursor = 'pointer';
+      });
+      
+      maplibreMap.on('mouseleave', 'poi-unclustered-point', () => {
+        maplibreMap.getCanvas().style.cursor = '';
+      });
+      
+      window.maplibreMap = maplibreMap;
+    }
+    
+    function setView(type) {
+      maplibreMap.easeTo({
+        pitch: type === 'top' ? 0 : 60,
+        bearing: type === 'top' ? 0 : 45,
+        duration: 1000
+      });
+    }
+    
+    function changeMapStyle(styleName) {
+      currentMapStyle = styleName;
+      const style = mapStyles[styleName];
+      
+      // 更新底图瓦片
+      maplibreMap.getSource('gaode-tiles').tiles = style.tiles;
+      
+      // 更新建筑颜色
+      if (maplibreMap.getLayer('building-3d')) {
+        maplibreMap.setPaintProperty('building-3d', 'fill-extrusion-color', style.color);
+      }
+      
+      // 更新POI颜色
+      if (maplibreMap.getLayer('poi-cluster')) {
+        maplibreMap.setPaintProperty('poi-cluster', 'circle-color', style.color);
+      }
+    }
+    
+    function toggle3DBuildings() {
+      const layer = maplibreMap.getLayer('building-3d');
+      if (layer) {
+        const visibility = maplibreMap.getLayoutProperty('building-3d', 'visibility');
+        maplibreMap.setLayoutProperty('building-3d', 'visibility', 
+          visibility === 'visible' ? 'none' : 'visible');
+      }
+    }
+    
+    // ==================== GeoJSON专题地图 ====================
+    let geoJsonMap, geoJsonLayer, proportionalLayer;
+    let currentSchemeIndex = 0;
+    const colorSchemes = [
+      ['#E8F4FD', '#74B9FF', '#0984E3', '#0652DD', '#023E8A'], // 蓝色
+      ['#D5F3E9', '#81ECEC', '#00CEC9', '#00B894', '#006D5B'], // 绿色
+      ['#FFF3E0', '#FFCC80', '#FFA726', '#FF7043', '#E64A19'], // 橙色
+      ['#F5E6FF', '#DDA0DD', '#BA55D3', '#9932CC', '#6B21A8']  // 紫色
+    ];
+    
+    // 中国省级行政区划数据（简化版GeoJSON）
+    const provinceData = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { name: '北京', value: 21893095 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[115.9, 39.6], [117.3, 39.6], [117.3, 41.0], [115.9, 41.0], [115.9, 39.6]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '天津', value: 13866009 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[116.7, 38.5], [118.0, 38.5], [118.0, 39.4], [116.7, 39.4], [116.7, 38.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '河北', value: 74610235 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[113.4, 36.0], [119.5, 36.0], [119.5, 42.6], [113.4, 42.6], [113.4, 36.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '山西', value: 34915616 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[110.5, 34.5], [114.8, 34.5], [114.8, 40.5], [110.5, 40.5], [110.5, 34.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '内蒙古', value: 24049155 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[97.0, 37.0], [126.0, 37.0], [126.0, 53.0], [97.0, 53.0], [97.0, 37.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '辽宁', value: 42591407 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[118.5, 38.5], [126.5, 38.5], [126.5, 43.5], [118.5, 43.5], [118.5, 38.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '吉林', value: 24073453 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[121.8, 40.5], [131.2, 40.5], [131.2, 46.5], [121.8, 46.5], [121.8, 40.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '黑龙江', value: 31850088 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[121.0, 43.0], [135.0, 43.0], [135.0, 54.5], [121.0, 54.5], [121.0, 43.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '上海', value: 24870895 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[120.8, 30.6], [122.2, 30.6], [122.2, 31.8], [120.8, 31.8], [120.8, 30.6]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '江苏', value: 84748016 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[116.2, 30.5], [122.0, 30.5], [122.0, 35.0], [116.2, 35.0], [116.2, 30.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '浙江', value: 64567588 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[118.0, 27.5], [123.5, 27.5], [123.5, 31.5], [118.0, 31.5], [118.0, 27.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '安徽', value: 61027171 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[114.5, 29.0], [119.8, 29.0], [119.8, 34.5], [114.5, 34.5], [114.5, 29.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '福建', value: 41540869 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[115.5, 23.5], [120.5, 23.5], [120.5, 28.5], [115.5, 28.5], [115.5, 23.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '江西', value: 45188635 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[113.5, 24.5], [118.5, 24.5], [118.5, 30.5], [113.5, 30.5], [113.5, 24.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '山东', value: 101527453 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[114.5, 34.0], [122.5, 34.0], [122.5, 38.5], [114.5, 38.5], [114.5, 34.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '河南', value: 99365519 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[110.5, 31.5], [116.5, 31.5], [116.5, 36.5], [110.5, 36.5], [110.5, 31.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '湖北', value: 57752557 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[108.5, 29.0], [116.0, 29.0], [116.0, 33.5], [108.5, 33.5], [108.5, 29.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '湖南', value: 66444864 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[108.5, 24.5], [114.5, 24.5], [114.5, 30.0], [108.5, 30.0], [108.5, 24.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '广东', value: 126012510 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[110.5, 20.0], [117.5, 20.0], [117.5, 25.5], [110.5, 25.5], [110.5, 20.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '广西', value: 50126804 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[104.0, 20.0], [112.5, 20.0], [112.5, 26.5], [104.0, 26.5], [104.0, 20.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '海南', value: 10081232 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[108.0, 18.0], [111.5, 18.0], [111.5, 20.5], [108.0, 20.5], [108.0, 18.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '重庆', value: 32054159 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[105.5, 28.5], [110.5, 28.5], [110.5, 32.0], [105.5, 32.0], [105.5, 28.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '四川', value: 83674866 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[97.5, 26.0], [109.0, 26.0], [109.0, 34.5], [97.5, 34.5], [97.5, 26.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '贵州', value: 38562148 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[103.5, 24.5], [109.5, 24.5], [109.5, 29.5], [103.5, 29.5], [103.5, 24.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '云南', value: 47209277 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[97.5, 21.0], [106.5, 21.0], [106.5, 29.5], [97.5, 29.5], [97.5, 21.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '西藏', value: 3648100 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[78.0, 27.0], [99.0, 27.0], [99.0, 36.5], [78.0, 36.5], [78.0, 27.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '陕西', value: 39528999 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[105.5, 31.5], [111.5, 31.5], [111.5, 39.5], [105.5, 39.5], [105.5, 31.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '甘肃', value: 25019831 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[92.0, 32.0], [109.0, 32.0], [109.0, 42.5], [92.0, 42.5], [92.0, 32.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '青海', value: 5923957 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[89.0, 31.5], [103.0, 31.5], [103.0, 39.5], [89.0, 39.5], [89.0, 31.5]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '宁夏', value: 7202654 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[104.5, 35.0], [107.5, 35.0], [107.5, 39.0], [104.5, 39.0], [104.5, 35.0]]]
+          }
+        },
+        {
+          type: 'Feature',
+          properties: { name: '新疆', value: 25852345 },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [[[73.5, 34.0], [96.0, 34.0], [96.0, 49.0], [73.5, 49.0], [73.5, 34.0]]]
+          }
+        }
+      ]
+    };
+    
+    function initGeoJSONMap() {
+      geoJsonMap = L.map('geojson-map', { center: [35, 110], zoom: 5 });
+      
+      // 使用高德地图底图（国内可用）
+      const gaode = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+        subdomains: ['1', '2', '3', '4'],
+        attribution: '高德地图'
+      }).addTo(geoJsonMap);
+      
+      // 添加比例尺
+      L.control.scale({ position: 'bottomleft' }).addTo(geoJsonMap);
+      
+      // 初始化比例符号图层
+      proportionalLayer = L.layerGroup().addTo(geoJsonMap);
+      
+      // 加载外部GeoJSON文件
+      loadExternalGeoJSON();
+      
+      window.geoJsonMap = geoJsonMap;
+    }
+    
+    let externalProvinceData = null;
+    
+    function loadExternalGeoJSON() {
+      fetch('china_provinces.geojson')
+        .then(response => response.json())
+        .then(data => {
+          externalProvinceData = data;
+          // 为每个省份添加模拟人口数据
+          const populationData = {
+            '北京市': 21893095, '天津市': 13866009, '河北省': 74610235, '山西省': 34915616,
+            '内蒙古自治区': 24049155, '辽宁省': 42591407, '吉林省': 24073453, '黑龙江省': 31850088,
+            '上海市': 24870895, '江苏省': 84748016, '浙江省': 64567588, '安徽省': 61027171,
+            '福建省': 41540869, '江西省': 45188635, '山东省': 101527453, '河南省': 99365519,
+            '湖北省': 57752557, '湖南省': 66444864, '广东省': 126012510, '广西壮族自治区': 50126804,
+            '海南省': 10081232, '重庆市': 32054159, '四川省': 83674866, '贵州省': 38562148,
+            '云南省': 47209277, '西藏自治区': 3648100, '陕西省': 39528999, '甘肃省': 25019831,
+            '青海省': 5923957, '宁夏回族自治区': 7202654, '新疆维吾尔自治区': 25852345
+          };
+          
+          data.features.forEach(feature => {
+            const name = feature.properties.NAME || feature.properties.name || '';
+            feature.properties.value = populationData[name] || Math.floor(Math.random() * 50000000) + 10000000;
+            feature.properties.name = name;
+          });
+          
+          loadGeoJSONLayer();
+          updateStats();
+        })
+        .catch(error => {
+          console.error('加载GeoJSON失败:', error);
+          // 如果加载失败，使用内置简化数据
+          externalProvinceData = provinceData;
+          loadGeoJSONLayer();
+          updateStats();
+        });
+    }
+    
+    function loadGeoJSONLayer() {
+      // 移除旧图层
+      if (geoJsonLayer) geoJsonMap.removeLayer(geoJsonLayer);
+      if (proportionalLayer) proportionalLayer.clearLayers();
+      
+      // 使用外部加载的GeoJSON数据，如果没有则使用内置数据
+      const data = externalProvinceData || provinceData;
+      
+      const scheme = colorSchemes[currentSchemeIndex];
+      const mapType = document.getElementById('map-type').value;
+      const values = data.features.map(f => f.properties.value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = max - min;
+      
+      // 分级设色图 - 根据人口值为每个行政区分配颜色
+      if (mapType === 'choropleth') {
+        // 定义5个分级区间
+        const breaks = [];
+        for (let i = 0; i <= 4; i++) {
+          breaks.push(min + (range / 4) * i);
+        }
+        
+        geoJsonLayer = L.geoJSON(data, {
+          style: feature => {
+            const val = feature.properties.value;
+            // 根据值所在区间选择颜色
+            let colorIndex = 0;
+            for (let i = 0; i < breaks.length - 1; i++) {
+              if (val >= breaks[i] && val < breaks[i + 1]) {
+                colorIndex = i;
+                break;
+              }
+              if (val >= breaks[breaks.length - 1]) {
+                colorIndex = breaks.length - 1;
+              }
+            }
+            return {
+              fillColor: scheme[colorIndex],
+              weight: 2,
+              opacity: 1,
+              color: '#333',
+              fillOpacity: 0.75
+            };
+          },
+          onEachFeature: (feature, layer) => {
+            // 鼠标悬停显示tooltip
+            layer.bindTooltip(`<strong>${feature.properties.name}</strong><br/>人口: ${feature.properties.value.toLocaleString()}`, {
+              direction: 'top',
+              permanent: false,
+              offset: [0, -10]
+            });
+            
+            layer.on({
+              mouseover: e => {
+                e.target.setStyle({ weight: 3, color: '#000', fillOpacity: 0.9 });
+                if (!L.Browser.ie && !L.Browser.opera) e.target.bringToFront();
+              },
+              mouseout: e => {
+                geoJsonLayer.resetStyle(e.target);
+              }
+            });
+          }
+        }).addTo(geoJsonMap);
+      } else {
+        // 比例符号图
+        geoJsonLayer = L.geoJSON(data, {
+          style: {
+            fillColor: scheme[2],
+            weight: 1,
+            opacity: 0.5,
+            color: '#666',
+            fillOpacity: 0.2
+          }
+        }).addTo(geoJsonMap);
+        
+        // 添加比例符号（使用pointToLayer渲染点要素）
+        data.features.forEach(feature => {
+          // 计算几何中心点确保在省内
+          const coords = feature.geometry.coordinates;
+          let latSum = 0, lngSum = 0, count = 0;
+          
+          // 递归遍历坐标获取中心点
+          const extractCoords = (arr) => {
+            arr.forEach(item => {
+              if (Array.isArray(item[0])) {
+                extractCoords(item);
+              } else {
+                lngSum += item[0];
+                latSum += item[1];
+                count++;
+              }
+            });
+          };
+          extractCoords(coords);
+          
+          const centroid = L.latLng(latSum / count, lngSum / count);
+          const val = feature.properties.value;
+          const normalized = (val - min) / (max - min);
+          const radius = 3 + normalized * 25; // 3px - 28px
+          
+          // 根据值选择配色（从配色方案中选择）
+          const colorIndex = Math.min(Math.floor(normalized * scheme.length), scheme.length - 1);
+          
+          // 使用circleMarker渲染点要素
+          L.circleMarker(centroid, {
+            radius: radius,
+            fillColor: scheme[colorIndex],
+            fillOpacity: 0.75,
+            color: '#333',
+            weight: 1
+          }).addTo(proportionalLayer)
+            .bindTooltip(`${feature.properties.name}: ${(val / 10000).toFixed(0)}万人`);
+        });
+      }
+      
+      // 更新图例
+      updateLegend();
+    }
+    
+    function updateStats() {
+      const values = provinceData.features.map(f => f.properties.value);
+      const max = Math.max(...values);
+      const min = Math.min(...values);
+      const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+      
+      document.getElementById('stat-max').textContent = max.toLocaleString();
+      document.getElementById('stat-min').textContent = min.toLocaleString();
+      document.getElementById('stat-avg').textContent = avg.toLocaleString();
+    }
+    
+    function updateLegend() {
+      const legend = document.getElementById('geojson-legend');
+      const scheme = colorSchemes[currentSchemeIndex];
+      const mapType = document.getElementById('map-type').value;
+      const values = provinceData.features.map(f => f.properties.value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = max - min;
+      
+      if (mapType === 'choropleth') {
+        let html = `<div class="legend-header">人口分级</div>`;
+        scheme.forEach((color, idx) => {
+          const lower = Math.round(min + (range / (scheme.length - 1)) * idx);
+          const upper = Math.round(min + (range / (scheme.length - 1)) * (idx + 1));
+          let label = '';
+          if (idx === 0) label = `< ${(upper / 10000).toFixed(0)}万`;
+          else if (idx === scheme.length - 1) label = `> ${(lower / 10000).toFixed(0)}万`;
+          else label = `${(lower / 10000).toFixed(0)}-${(upper / 10000).toFixed(0)}万`;
+          html += `<div class="legend-item"><span class="legend-color" style="background:${color}; width:20px; height:15px; border-radius:2px; display:inline-block;"></span><span style="font-size:0.75rem;">${label}</span></div>`;
+        });
+        legend.innerHTML = html;
+      } else {
+        legend.innerHTML = `<div class="legend-header">人口比例</div>
+          <div class="legend-item"><span style="background:${scheme[0]}; border-radius:50%; width:10px; height:10px; display:inline-block;"></span><span style="font-size:0.75rem;">小</span></div>
+          <div class="legend-item"><span style="background:${scheme[2]}; border-radius:50%; width:18px; height:18px; display:inline-block;"></span><span style="font-size:0.75rem;">中</span></div>
+          <div class="legend-item"><span style="background:${scheme[4]}; border-radius:50%; width:26px; height:26px; display:inline-block;"></span><span style="font-size:0.75rem;">大</span></div>`;
+      }
+    }
+    
+    function selectScheme(index) {
+      currentSchemeIndex = index;
+      loadGeoJSONLayer();
+    }
+    
+    function updateGeoJSONMap() {
+      loadGeoJSONLayer();
+    }
+    
+    // 页面加载时初始化第一个地图
+    window.addEventListener('load', () => {
+      initLeafletMap();
+    });
+  </script>
+</body>
+</html>
